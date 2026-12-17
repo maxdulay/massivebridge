@@ -1,5 +1,7 @@
 import { createClient, ClientEvent, SyncState, type MatrixClient } from "matrix-js-sdk";
 import { MatrixRTCSession, MatrixRTCSessionEvent } from "matrix-js-sdk/lib/matrixrtc"; // if this doesn't resolve, try the package root
+import type { Logger } from "matrix-js-sdk/lib/logger";
+import loglevel from "loglevel";
 import {
   Room as LkRoom,
   RoomEvent,
@@ -52,6 +54,19 @@ const POLL_MS = 10_000;
 const SLOT = { application: "m.call", id: "ROOM" };
 const SLOT_ID = `${SLOT.application}#${SLOT.id}`; // "m.call#ROOM"
 const MEMBER_ID = `${USER_ID}:${DEVICE_ID}`;     // must match the memberId we pass to session.join()
+
+const noop = (): void => {};
+
+const quietLogger: Logger = {
+  trace: noop,
+  debug: noop,
+  info: noop,
+  warn: noop,
+  error: (...msg) => console.error(...msg),
+  getChild: () => quietLogger, // children inherit the same filtering
+};
+
+loglevel.getLogger("matrix").setLevel("error", false);
 
 /** Print which MatrixRTC-related features the homeserver advertises (diagnostic only). */
 async function logServerSupport() {
@@ -265,7 +280,7 @@ async function main() {
   // ---------------------------------------------------------------- Always-on: watching both sides
   const discordClient = await createDiscordClient(env("DISCORD_TOKEN"));
 
-  const client = createClient({ baseUrl: HS, accessToken: TOKEN, userId: USER_ID, deviceId: DEVICE_ID });
+  const client = createClient({ baseUrl: HS, accessToken: TOKEN, userId: USER_ID, deviceId: DEVICE_ID, logger: quietLogger });
   await client.startClient({ initialSyncLimit: 1 });
   await new Promise<void>((resolve) =>
     client.on(ClientEvent.Sync, (s) => s === SyncState.Syncing && resolve()),
